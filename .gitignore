@@ -107,3 +107,8 @@ profit_guard_test_result.txt
 # local deploy/PR helpers
 scripts/.deploy_host
 scripts/pr/
+
+# paper engine runtime state
+deploy/paper_engine/data/
+deploy/paper_engine/www/
+deploy/paper_engine/.env
