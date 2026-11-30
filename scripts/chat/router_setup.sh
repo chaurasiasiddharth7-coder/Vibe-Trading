@@ -118,5 +118,24 @@ if [ "$n" -gt 0 ]; then
   code=$(docker exec LibreChat sh -c "wget -q -O- --header='Authorization: Bearer $KEY' --header='Content-Type: application/json' --post-data='{\"model\":\"$first\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"max_tokens\":5}' http://9router:20128/v1/chat/completions >/dev/null 2>&1 && echo ok || echo fail")
   say "Test answer from the chat's side via $first: $code"
 fi
+echo "== Key for TradingAgents (the desk's indicator)"
+if [ ! -s "$SECRETS/ta_key" ]; then
+  tk=$(api POST /api/keys '{"name":"tradingagents"}' | python3 -c 'import sys,json; print(json.load(sys.stdin).get("key",""))' 2>/dev/null)
+  [ -n "$tk" ] && (umask 077; printf '%s' "$tk" > "$SECRETS/ta_key") && say "Created." || say "Couldn't create it (TradingAgents stays idle)."
+fi
+if [ -s "$SECRETS/ta_key" ]; then
+  TA_MODEL="${TA_MODEL:-$(echo "$MODELS" | awk '{print $1}')}"
+  (umask 077; printf 'TRADINGAGENTS_BASE_URL=http://9router:20128/v1\nTRADINGAGENTS_MODEL=%s\nTRADINGAGENTS_MODEL_API_KEY=%s\n' \
+    "$TA_MODEL" "$(cat "$SECRETS/ta_key")" > "$SECRETS/ta.env")
+  chmod 600 "$SECRETS/ta.env"   # docker compose runs as root, so it can still read it
+  DESKNET="$(docker network ls --format '{{.Name}}' | grep -x 'alphadesk_default' | head -1)"
+  [ -n "$DESKNET" ] && { docker network connect "$DESKNET" 9router 2>/dev/null; true; }
+  if [ -n "$TA_MODEL" ] && [ -f /opt/vibe-trading/deploy/alphadesk/docker-compose.yml ]; then
+    (cd /opt/vibe-trading/deploy/alphadesk && docker compose up -d tradingagents </dev/null >/dev/null 2>&1) \
+      && say "TradingAgents uses $TA_MODEL through 9router." || say "TradingAgents will pick this up on the next deploy_all."
+  else
+    say "No router model yet: TradingAgents stays idle until providers are added."
+  fi
+fi
 echo "LOGIN $PW"
 echo "DONE"
