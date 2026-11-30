@@ -27,7 +27,7 @@ import numpy as np
 from src.alphadesk import strategies as S
 
 logger = logging.getLogger(__name__)
-TESTABLE = ("signal_board", "btst", "intraday")
+TESTABLE = ("signal_board", "btst", "intraday", "ict_orb_fvg", "ict_sweep_fvg")
 NOTES = {
     "signal_board": ("Price votes only (Kronos isn't replayed): trend, structure and momentum must all agree. "
                      "Trades open at the signal day's close and exit at the stop (1.5x ATR), the target (3x ATR) "
@@ -38,6 +38,14 @@ NOTES = {
     "btst": ("Each past day rebuilt from the NSE closing prices (they stand in for 15:20), the pick bought at the "
              "close and sold the next session with the live rules' take-profit and stop. If the next day touched "
              "both, the stop is assumed first."),
+    "ict_orb_fvg": ("From a Reddit post (NQ/ES, 1-minute charts), tested on NSE stocks with stored 5-minute bars: "
+                    "09:15-09:30 range, a breakout leaving a fair value gap outside it, entry at the gap's third bar, "
+                    "stop at its first bar, 2R if the stop is within 0.35% of the price else 1R, out by 15:15, net "
+                    "of NSE intraday costs. 5-minute bars hide gaps a 1-minute chart would show."),
+    "ict_sweep_fvg": ("From a Reddit post (NQ/ES): price takes out the previous day's high (or low), leaves a 30-minute "
+                      "fair value gap the other way, and is shorted (or bought) on the return into the gap; stop past "
+                      "the sweep, target 2R, out by 15:15, net of NSE intraday costs. A bar touching both stop and "
+                      "target counts as the stop."),
 }
 
 
@@ -239,6 +247,61 @@ def run_intraday(sessions: int = 40, progress: Callable[[int, int], None] | None
     return res
 
 
+# --- ICT setups from r/Trading (intraday/ict.py) ------------------------------------------------------
+
+
+def run_ict(sid: str, sessions: int = 250, progress: Callable[[int, int], None] | None = None,
+            universe_key: str = "nifty50") -> dict[str, Any]:
+    """Every stored 5-minute session of the universe (up to ``sessions`` back), one trade a day per stock."""
+    from src.alphadesk.index_lists import UNIVERSES
+    from src.alphadesk.intraday import bars as B
+    from src.alphadesk.intraday import ict
+
+    name, fn = ict.SETUPS[sid]
+    syms = [s.removesuffix(".NS") for s in (UNIVERSES.get(universe_key) or [])]
+    stored = {p.stem for p in (B.intraday_dir() / "bars").glob("*.parquet")}
+    syms = [s for s in syms if s.replace("&", "_AND_") in stored] or sorted(stored)
+    rng = np.random.default_rng(7)
+    trades: list[dict[str, Any]] = []
+    rand: list[float] = []
+    n_days = 0
+    for k, sym in enumerate(syms):
+        if progress:
+            progress(k, len(syms))
+        try:
+            days = B.days_from_frame(B.settled(B.load_store(sym)))[-sessions:]
+        except Exception as exc:  # noqa: BLE001 - one bad file must not stop the test
+            logger.info("ict test %s: %s", sym, exc)
+            continue
+        n_days = max(n_days, len(days))
+        for j, day in enumerate(days):
+            prev = days[j - 1] if j > 0 and (day.date - days[j - 1].date).days <= 5 else None
+            sig = fn(day, prev, None)
+            if sig is None:
+                continue
+            t = ict.run_signal(day, sig, sym)
+            if t is None:
+                continue
+            trades.append(t)
+            tw = ict.random_twin(day, sig, rng)
+            rt = ict.run_signal(day, tw, sym) if tw else None
+            if rt:
+                rand.append(rt["net_pct"])
+    if progress:
+        progress(len(syms), len(syms))
+    cost = round(float(np.mean([t["gross_pct"] - t["net_pct"] for t in trades])), 3) if trades else 0.0
+    res = scorecard(trades, random_avg=float(np.mean(rand)) if rand else None,
+                    random_label="Beats a random entry on the same days with the same stop and target",
+                    years=0, cost_pct=cost, symbols_tested=len(syms), note=NOTES[sid])
+    rs = [t["r_net"] for t in trades]
+    res.update(sessions=n_days, name=name, r_net_total=round(float(np.sum(rs)), 2) if rs else 0.0,
+               r_net_avg=round(float(np.mean(rs)), 3) if rs else None,
+               by_side={sd: {"trades": sum(1 for t in trades if t["side"] == sd),
+                             "r_net": round(sum(t["r_net"] for t in trades if t["side"] == sd), 2)} for sd in ("LONG", "SHORT")},
+               by_reason={r: sum(1 for t in trades if t["reason"] == r) for r in sorted({t["reason"] for t in trades})})
+    return res
+
+
 # --- jobs ---------------------------------------------------------------------------------------------
 
 
@@ -270,6 +333,8 @@ def start(sid: str, years: int = 3, universe: str = "nifty100", sessions: int = 
                 res = run_btst(years, progress)
             elif sid == "intraday":
                 res = run_intraday(int(min(55, max(5, sessions))), progress)
+            elif sid.startswith("ict_"):
+                res = run_ict(sid, 250, progress)
             else:
                 res = run_signal_board(years, universe, progress)
             res["ran_at"] = datetime.now().isoformat(timespec="seconds")
