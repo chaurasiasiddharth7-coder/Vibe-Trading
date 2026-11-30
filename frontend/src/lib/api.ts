@@ -281,6 +281,46 @@ function appendQueryParam(url: string, key: string, value: string): string {
   return `${url}${sep}${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
 }
 
+export type StrategyRankInfo = {
+  id: string;
+  name: string;
+  status: "paper" | "paper_switch" | "paper_watch" | string;
+  pf: Record<string, number>;
+  trades: Record<string, number>;
+  verdict?: string;
+  how?: string;
+  weak_spot?: string;
+};
+
+export type StrategyRankIdea = {
+  symbol: string;
+  name: string;
+  industry: string;
+  close: number;
+  score: number;
+  signal: "Buy idea" | "Setting up";
+  reason: string;
+  entry_type?: "limit" | "next open";
+  entry?: number;
+  stop?: number;
+  risk_per_share?: number;
+  target_2r?: number;
+};
+
+export type StrategyRankResult = {
+  strategy: string;
+  name: string;
+  status: string;
+  as_of: string | null;
+  universe: string;
+  scanned: number;
+  method: string;
+  research: { how?: string; pf?: Record<string, number>; trades?: Record<string, number>; extra?: Record<string, string>; verdict?: string; weak_spot?: string };
+  market: { nifty_up: boolean; breadth: number; benchmark: string };
+  ideas: StrategyRankIdea[];
+  counts: { buy: number; setting_up: number };
+};
+
 export const api = {
   uploadFile,
   intradayDays: (limit = 120) =>
@@ -556,6 +596,12 @@ export const api = {
     }),
   getBoardJob: <T,>(jobId: string) =>
     request<{ ok: boolean; job: BoardJob<T> }>(`/api/desk/board/jobs/${encodeURIComponent(jobId)}`),
+  getStrategyRankCatalog: () =>
+    request<{ ok: boolean; data: { strategies: StrategyRankInfo[]; method: string } }>("/api/desk/strategy-rank/catalog"),
+  getStrategyRank: (strategy: string, universe: string) =>
+    request<{ ok: boolean; data: StrategyRankResult }>(
+      `/api/desk/strategy-rank?strategy=${encodeURIComponent(strategy)}&universe=${encodeURIComponent(universe)}`,
+    ),
   getBoardLast: (universe: string) =>
     request<{ ok: boolean; data: SignalBoard | null }>(
       `/api/desk/board/last?universe=${encodeURIComponent(universe)}`,

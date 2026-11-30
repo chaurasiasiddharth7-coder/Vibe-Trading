@@ -17,6 +17,8 @@
     GET   /api/desk/health                         the kill switch's verdict per strategy, live vs replay, Kronos split
     POST  /api/desk/health/check                   run the kill switch now (owner: every profile)
     GET   /api/desk/health/weekly                  the last weekly audit (?run=1 makes a fresh one)
+    GET   /api/desk/strategy-rank/catalog          screener strategy picker: strategies with their research
+    GET   /api/desk/strategy-rank?strategy=&universe=   a stock list ranked by one strategy (cached 30 min)
 
 ``?profile=<id>`` lets the owner act on another profile's strategy.
 """
@@ -67,6 +69,25 @@ def register_strategies_routes(app: FastAPI, require_auth: AuthDep) -> None:
         if profiles.get(profile) is None:
             raise HTTPException(status_code=404, detail="No such profile.")
         return profiles.use(profile)
+
+    @app.get("/api/desk/strategy-rank/catalog", dependencies=[Depends(require_auth)])
+    def strategy_rank_catalog() -> dict[str, Any]:
+        from src.alphadesk import strategy_rank
+
+        return {"ok": True, "data": {"strategies": strategy_rank.catalog(), "method": strategy_rank.RESEARCH["method"]}}
+
+    @app.get("/api/desk/strategy-rank", dependencies=[Depends(require_auth)])
+    def strategy_rank_list(
+        strategy: str = Query(..., max_length=40), universe: str = Query("nifty100", max_length=32)
+    ) -> dict[str, Any]:
+        from src.alphadesk import strategy_rank
+        from src.alphadesk.index_lists import UNIVERSES
+
+        if strategy not in strategy_rank.STRATEGIES:
+            raise HTTPException(status_code=404, detail=f"unknown strategy {strategy!r}")
+        if universe not in UNIVERSES:
+            raise HTTPException(status_code=400, detail=f"unknown universe {universe!r}")
+        return {"ok": True, "data": strategy_rank.rank_universe(strategy, universe)}
 
     @app.get("/api/desk/strategies", dependencies=[Depends(require_auth)])
     def list_strategies() -> dict[str, Any]:

@@ -9,10 +9,12 @@ import {
   type ExitPlan,
   type PaperTrade,
   type SignalBoard,
+  type StrategyRankInfo,
   type TrackRecord,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { PracticeTrades } from "@/components/desk/PracticeTrades";
+import { StrategyRank } from "@/components/desk/StrategyRank";
 import { SymbolInsight } from "@/components/desk/SymbolInsight";
 import { ScoreBadge } from "@/components/desk/ScoreBadge";
 import { scoreIdea } from "@/components/desk/score";
@@ -43,6 +45,8 @@ type Prefs = {
   includeFunds: boolean;
   provenOnly: boolean;
   sort: SortKey;
+  /** "" = all checks (the signal board); otherwise rank the list by one tested strategy. */
+  strategy: string;
 };
 
 const DEFAULT_PREFS: Prefs = {
@@ -55,6 +59,7 @@ const DEFAULT_PREFS: Prefs = {
   includeFunds: true,
   provenOnly: false,
   sort: "score",
+  strategy: "",
 };
 
 const PREFS_KEY = "alphadesk-guide-prefs";
@@ -548,6 +553,7 @@ export function Guide({
   const [progress, setProgress] = useState<Progress>(null);
   const [replayProgress, setReplayProgress] = useState<Progress>(null);
   const [universes, setUniverses] = useState(FALLBACK_UNIVERSES);
+  const [strategyList, setStrategyList] = useState<StrategyRankInfo[]>([]);
   const scanToken = useRef(0);
   const [minimized, setMinimized] = useState<Set<string>>(new Set());
   const toggleMin = (sym: string) =>
@@ -562,6 +568,10 @@ export function Guide({
     void api
       .getUniverses()
       .then((r) => setUniverses(r.data))
+      .catch(() => undefined);
+    void api
+      .getStrategyRankCatalog()
+      .then((r) => setStrategyList(r.data.strategies))
       .catch(() => undefined);
   }, []);
 
@@ -912,6 +922,26 @@ export function Guide({
               ))}
             </select>
           </label>
+          <label className="space-y-1 block md:col-span-2">
+            <span className="block text-sm">Strategy</span>
+            <select
+              value={prefs.strategy}
+              onChange={(e) => update({ strategy: e.target.value })}
+              className="h-10 w-full max-w-sm rounded-md border border-border bg-background px-3 text-sm"
+            >
+              <option value="">All checks (today's signal board)</option>
+              {strategyList.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                  {s.status === "paper_watch" ? " (watch only)" : ""}
+                </option>
+              ))}
+            </select>
+            <span className="text-xs text-muted-foreground block">
+              Pick a tested strategy to see its research and every stock in the list ranked by it. Each strategy uses
+              its own entry, stop and exit, so the exit setting below doesn't apply to it.
+            </span>
+          </label>
           <label className="space-y-1 block">
             <span className="block text-sm">Most I'm willing to lose on one trade</span>
             <div className="flex items-center gap-2">
@@ -1120,6 +1150,17 @@ export function Guide({
         </section>
       )}
 
+      {prefs.strategy && (
+        <StrategyRank
+          strategy={prefs.strategy}
+          universe={prefs.universe}
+          sector={prefs.sector}
+          riskInr={prefs.riskInr}
+          search={search}
+        />
+      )}
+
+      {!prefs.strategy && (
       <section aria-labelledby="ideas-h" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <button
@@ -1211,7 +1252,9 @@ export function Guide({
         )}
       </section>
 
-      {!prefs.ideasCollapsed && ideas.length > visible && (
+      )}
+
+      {!prefs.strategy && !prefs.ideasCollapsed && ideas.length > visible && (
         <button
           type="button"
           onClick={() => setVisible((v) => v + PAGE)}
