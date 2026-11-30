@@ -164,7 +164,9 @@ export function Strategies() {
                   </td>
                   <td className={cn("px-3 py-2 text-end font-mono tabular-nums", tone(r.paper_stats?.avg_pct))}>{r.paper_stats?.trades ? pct(r.paper_stats.avg_pct) : "—"}</td>
                   <td className="px-3 py-2 text-xs">
-                    {r.last_test ? (
+                    {r.retired ? (
+                      <span className="text-red-700 dark:text-red-400">Retired: failed its study ({r.retired.on})</span>
+                    ) : r.last_test ? (
                       <span className={r.last_test.gate?.passed ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-300"}>
                         {r.last_test.gate?.passed ? "Passed" : "Failed"} · <span className="font-mono">{pct(r.last_test.summary?.avg_pct)}</span> over{" "}
                         <span className="font-mono">{r.last_test.summary?.trades ?? 0}</span> trades
@@ -728,6 +730,19 @@ function StrategyPanel({
         </ul>
       )}
       {row.notes && <p className="text-sm whitespace-pre-wrap text-muted-foreground">{row.notes}</p>}
+      {row.retired && (
+        <section role="status" className="rounded-md border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 p-3 space-y-1 text-sm">
+          <p>
+            <strong>Retired on {row.retired.on}.</strong> {row.retired.verdict}
+          </p>
+          <ul className="list-disc pl-4 text-xs space-y-0.5">
+            {row.retired.results.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+          <p className="text-xs text-muted-foreground">Full study: {row.retired.report} in the repo. It can't be paper traded or re-tested here.</p>
+        </section>
+      )}
 
       <section className="space-y-1">
         <h3 className="text-sm font-semibold">Paper record (fake money)</h3>

@@ -52,6 +52,20 @@ RESEARCH_SETUPS = (
      ["Price takes out yesterday's high or low, then leaves a 30-minute fair value gap the other way",
       "Enter on the return into the gap; stop past the sweep; target 2R; out by 15:15"]),
 )
+# Studied and failed: listed so nobody re-tests them unknowingly. No engine, no paper, no backtest button.
+RETIRED = (
+    ("nifty_bull_call_spread", "NIFTY bull call spread (AlgoBulls ABODSYM084)",
+     ["Long ~0.65 delta call, short ~0.35 delta call, ~7-day expiry; out at 60% of max profit, 50% of debit lost, or the day before expiry",
+      "Variants tested: enter every day vs only above the 20-day EMA; with and without the short-leg stop; 2-bar cooldown after a loss"],
+     {"on": "2026-11-27", "verdict": "Failed: loses to just holding NIFTY, and the 15-minute rerun loses every year.",
+      "results": ["NIFTY buy-and-hold: +14.0% a year (2017-21), +7.9% (2022-26)",
+                  "Best daily version per period: +8.9% (AlgoBulls-style, 2017-21), +2.3% (trend-filtered, 2022-26); the order flips between periods",
+                  "Trend-filtered version goes from +3.5% a year with no costs to -10% at 2% of premium per side",
+                  "15-minute rerun (like the original): every version loses in every year, both periods",
+                  "Caveat: option prices were modelled from realised volatility (no real option chain)"],
+      "report": "deploy/alphadesk/studies/2026-11-27_nifty_bull_call_spread.md"},
+     "https://github.com/chaurasiasiddharth7-coder/Vibe-Trading/pull/12"),
+)
 DEFAULT_COST_PCT = 0.25  # round trip, % of price (same as the P7 exit test)
 MAX_SYMBOLS = 100
 MAX_CONDITIONS = 6
@@ -963,6 +977,9 @@ def _entries_for_profile(pid: str | None, owner_name: str) -> list[dict[str, Any
         entries.append({**base(sid, name, "built-in", rules_text=rules, paper_stats=None,
                                source="r/Trading post, 'Giving away what made me $120K in prop firm payouts'"),
                         "paper": None, "test_only": True})
+    for sid, name, rules, retired, src in RETIRED:
+        entries.append({**base(sid, name, "built-in", rules_text=rules, paper_stats=None, source=src),
+                        "paper": None, "test_only": True, "retired": retired})
     for c in data["custom"]:
         tests = data["tests"].get(c["id"]) or []
         e = base(c["id"], c["name"], "lab", rules=c["rules"], rules_text=describe(c["rules"]),
