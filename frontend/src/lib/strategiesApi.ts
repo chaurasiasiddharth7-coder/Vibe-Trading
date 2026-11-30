@@ -96,6 +96,8 @@ export interface StrategyRow {
   source?: string | null;
   author?: string;
   archived?: boolean;
+  /** Studied and failed: shown for the record, never tested or traded again. */
+  retired?: { on: string; verdict: string; results: string[]; report: string } | null;
   paper_stats?: TrackStats | null;
   last_test?: Pick<TestResult, "summary" | "gate" | "ran_at" | "years"> | null;
   tests_run?: number;
