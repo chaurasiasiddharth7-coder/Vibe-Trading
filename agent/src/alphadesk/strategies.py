@@ -42,6 +42,15 @@ _LOCK = threading.RLock()
 LIVE_LOCKED_REASON = ("Live trading is locked. On 19 Nov 2026 you set the rule: Kite for prices only, every trade "
                       "paper. The switch unlocks only when that rule is lifted in writing and every gate item passes.")
 BUILTINS = ("signal_board", "intraday", "btst")
+# Strategies to test on past prices before anything else (no paper engine): intraday/ict.py
+RESEARCH_SETUPS = (
+    ("ict_orb_fvg", "ORB + fair value gap (r/Trading)",
+     ["09:15-09:30 range; breakout that leaves a fair value gap outside it",
+      "Stop at the gap's first bar; target 2R if the stop is small (<= 0.35%), else 1R; out by 15:15"]),
+    ("ict_sweep_fvg", "Liquidity sweep -> FVG retrace (r/Trading)",
+     ["Price takes out yesterday's high or low, then leaves a 30-minute fair value gap the other way",
+      "Enter on the return into the gap; stop past the sweep; target 2R; out by 15:15"]),
+)
 DEFAULT_COST_PCT = 0.25  # round trip, % of price (same as the P7 exit test)
 MAX_SYMBOLS = 100
 MAX_CONDITIONS = 6
@@ -940,6 +949,10 @@ def _entries_for_profile(pid: str | None, owner_name: str) -> list[dict[str, Any
     entries.append(base("btst", "Overnight (BTST) pick", "built-in",
                         rules_text=["One pick at 15:20 from the day's strongest closes", "Sold the next morning"],
                         paper_stats=_btst_stats(), source="AlphaDesk BTST"))
+    for sid, name, rules in RESEARCH_SETUPS:  # past-price tests only: no paper engine yet
+        entries.append({**base(sid, name, "built-in", rules_text=rules, paper_stats=None,
+                               source="r/Trading post, 'Giving away what made me $120K in prop firm payouts'"),
+                        "paper": None, "test_only": True})
     for c in data["custom"]:
         tests = data["tests"].get(c["id"]) or []
         e = base(c["id"], c["name"], "lab", rules=c["rules"], rules_text=describe(c["rules"]),
@@ -951,7 +964,7 @@ def _entries_for_profile(pid: str | None, owner_name: str) -> list[dict[str, Any
     for e in entries:
         if e["kind"] == "built-in":  # past tests of the built-ins (strategies_builtin)
             tests = data["tests"].get(e["id"]) or []
-            e["testable"] = e["id"] in ("signal_board", "btst", "intraday")
+            e["testable"] = e["id"] in ("signal_board", "btst", "intraday") or e["id"].startswith("ict_")
             e["last_test"] = {k: tests[-1].get(k) for k in ("summary", "gate", "ran_at", "years")} if tests else None
             e["tests_run"] = len(tests)
         e["gate"] = live_gate(e)
