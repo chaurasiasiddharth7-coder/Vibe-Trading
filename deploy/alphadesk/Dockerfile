@@ -15,6 +15,7 @@ RUN pip install -r agent/requirements.txt \
 
 COPY agent/ agent/
 COPY scripts/nse_pull.py scripts/nse_pull.py
+COPY deploy/alphadesk/tradingagents/PREREGISTRATION.md deploy/alphadesk/tradingagents/PREREGISTRATION.md
 COPY third_party/Kronos third_party/Kronos
 
 RUN useradd --create-home --shell /usr/sbin/nologin vibe \

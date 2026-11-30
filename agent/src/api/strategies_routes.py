@@ -14,6 +14,9 @@
     GET   /api/desk/chart/strategies               strategies the chart can overlay (id, label, colour)
     GET   /api/desk/chart/signals?symbol=&ids=a,b  what each strategy predicted on that stock, and what happened
     GET   /api/desk/kronos/backfill                progress of the past-forecast backfill for the watchlist
+    GET   /api/desk/tradingagents                  the TradingAgents indicator: service status and today's views
+    POST  /api/desk/tradingagents/run              enrol and ask for the last closed session now (owner; window rules apply)
+    GET   /api/desk/tradingagents/study            the pre-registered experiment's report (?fresh=1 skips the 1 h cache)
     GET   /api/desk/health                         the kill switch's verdict per strategy, live vs replay, Kronos split
     POST  /api/desk/health/check                   run the kill switch now (owner: every profile)
     GET   /api/desk/health/weekly                  the last weekly audit (?run=1 makes a fresh one)
@@ -196,6 +199,41 @@ def register_strategies_routes(app: FastAPI, require_auth: AuthDep) -> None:
         from src.alphadesk import kronos_log
 
         return {"ok": True, "data": kronos_log.status()}
+
+    @app.get("/api/desk/tradingagents", dependencies=[Depends(require_auth)])
+    def tradingagents_status() -> dict[str, Any]:
+        from src.alphadesk import ta_agents
+
+        all_days = ta_agents.days()
+        day = all_days[-1] if all_days else None
+        data = ta_agents._load(day) if day else {}
+        latest = {"day": day, "pool": data.get("pool") or [],
+                  "answers": {k: {f: v.get(f) for f in ("verdict", "confidence", "reason", "leak_suspect", "error", "seconds")}
+                              for k, v in (data.get("answers") or {}).items()}}
+        return {"ok": True, "data": {**ta_agents.status(), "latest": latest, "days": len(all_days),
+                                     "daily_max": ta_agents.DAILY_MAX, "prereg": ta_agents.PREREG}}
+
+    @app.get("/api/desk/tradingagents/study", dependencies=[Depends(require_auth)])
+    def tradingagents_study(fresh: int = Query(0)) -> dict[str, Any]:
+        from src.alphadesk import ta_study
+
+        try:
+            return {"ok": True, "data": ta_study.report() if fresh else ta_study.cached_report()}
+        except Exception as exc:  # noqa: BLE001 - e.g. no NSE store on this machine
+            return {"ok": False, "error": f"study unavailable: {exc}"[:300]}
+
+    @app.post("/api/desk/tradingagents/run", dependencies=[Depends(require_auth)])
+    def tradingagents_run() -> dict[str, Any]:
+        from src.alphadesk import ta_agents
+        from src.alphadesk.board_jobs import load_last
+
+        if not _is_owner():
+            raise HTTPException(status_code=403, detail="Only the owner can start TradingAgents (it uses the AI budget).")
+        from src.alphadesk.index_lists import UNIVERSES
+
+        boards = [b for b in (load_last(u) for u in ["core", *UNIVERSES]) if b]
+        board = max(boards, key=lambda b: str(b.get("scanned_at") or ""), default={})
+        return {"ok": True, "data": ta_agents.run_daily(board.get("rows") or [])}
 
     @app.get("/api/desk/health", dependencies=[Depends(require_auth)])
     def get_health(profile: str | None = Query(None)) -> dict[str, Any]:

@@ -20,6 +20,7 @@ What this module does:
 from __future__ import annotations
 
 import json
+import os
 import logging
 import math
 import random
@@ -720,6 +721,7 @@ def start_scheduler() -> bool:
     def loop() -> None:
         last_day = None
         last_week = None
+        last_ta = None
         while True:
             try:
                 now = datetime.now(IST)
@@ -734,6 +736,14 @@ def start_scheduler() -> bool:
                               for r in rows if r.get("action") == "paused"]
                     logger.info("kill switch: %s", paused or "nothing paused")
                     logger.info("strategy lab paper scans: %s", scan_all_profiles(now))
+                if (now.hour, now.minute) >= (19, 45) and last_ta != now.date() and cal.is_trading_day(now.date()):
+                    last_ta = now.date()
+                    if os.environ.get("TA_URL"):
+                        # The TradingAgents experiment enrols each session from a board scanned after the close
+                        # (and after the 19:15 bhavcopy update). The scan asks it when done.
+                        from src.alphadesk.board_jobs import start_scan
+
+                        logger.info("TradingAgents evening scan: %s", start_scan("core", include_funds=False))
                 if now.weekday() == 5 and now.hour >= 10 and last_week != now.date():
                     last_week = now.date()
                     from src.alphadesk import health, profiles
@@ -965,6 +975,7 @@ def _entries_for_profile(pid: str | None, owner_name: str) -> list[dict[str, Any
             e["health"] = health.strategy_health(e["id"])
             if e["id"] == "signal_board":
                 e["kronos"] = health.kronos_split()
+                e["tradingagents"] = health.ta_split()
         except Exception:  # noqa: BLE001
             logger.warning("health for %s unavailable", e["id"], exc_info=True)
     return entries

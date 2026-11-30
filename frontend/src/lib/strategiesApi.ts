@@ -108,6 +108,7 @@ export interface StrategyRow {
   auto_paused?: { at: string; reason: string; by: string } | null;
   health?: Health;
   kronos?: KronosRow[];
+  tradingagents?: KronosRow[];
   tests_total?: number;
   max_variations?: number;
 }
@@ -141,8 +142,29 @@ type Ok<T> = { ok: boolean; data: T };
 const json = (body: unknown) => ({ body: JSON.stringify(body) });
 const q = (profile: string | null | undefined) => (profile ? `?profile=${encodeURIComponent(profile)}` : "");
 
+export interface TaH1 { horizon: number; n: number; ic: number | null; p: number | null; ci90: number[] | null; ci95: number[] | null }
+export interface TaStudy {
+  prereg: { version: string; file: string; sha256: string | null; matches: boolean | null };
+  days: number;
+  enrolled: { researched: number; control: number };
+  answered: number;
+  missing: number;
+  leak_suspect: number;
+  leak_warning: boolean;
+  views: Record<"BUY" | "HOLD" | "SELL", number>;
+  h1: TaH1;
+  h1_secondary: TaH1[];
+  verdict: { state: "collecting" | "edge" | "no_edge"; text: string };
+  h2: Record<"buy_minus_control" | "hold_sell_minus_control", { n: number; n_control: number; diff: number | null; ci95: number[] | null }>;
+  calibration: { n: number; brier: number | null; bands: Array<{ band: string; n: number; said: number; hit: number }> };
+  repeat: { pairs: number; kappa: number | null; unreliable: boolean };
+  overlap: { with_board_score: number | null; with_kronos: number | null; mostly_repeats: boolean };
+  cost: { median_tokens: number | null; median_minutes: number | null };
+}
+
 export const strategiesApi = {
   list: () => request<Ok<Catalogue>>("/api/desk/strategies"),
+  taStudy: () => request<{ ok: boolean; data?: TaStudy; error?: string }>("/api/desk/tradingagents/study"),
   detail: (id: string, profile?: string | null) =>
     request<Ok<{ strategy: unknown; tests: TestResult[]; paper_trades: Array<Record<string, unknown>> }>>(
       `/api/desk/strategies/${encodeURIComponent(id)}${q(profile)}`,

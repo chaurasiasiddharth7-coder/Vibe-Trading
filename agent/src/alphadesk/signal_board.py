@@ -348,6 +348,12 @@ def build_board(
                 f"listed recently: about {max(1, round(bars / 21))} months of prices, so signals and past results are thin"
             )
         r["stale"] = bool(r.get("as_of")) and str(r["as_of"]) < session
+        try:  # TradingAgents' view, if it researched this stock lately: an indicator, never a vote
+            from src.alphadesk.ta_agents import latest
+
+            r["ta"] = latest(r["symbol"])
+        except Exception:  # noqa: BLE001
+            r["ta"] = None
 
     def pick(side: str, reverse: bool) -> list[dict[str, Any]]:
         out = [r for r in rows if r["side"] == side]
