@@ -91,6 +91,8 @@ export interface BoardRow {
   rsi: number | null;
   atr: number | null;
   kronos_change_pct: number | null;
+  /** TradingAgents (Tauric) research view: an indicator only, never one of the four votes. */
+  ta?: { verdict: "BUY" | "HOLD" | "SELL"; vote: number; confidence: number | null; reason: string; as_of: string; leak_suspect?: boolean } | null;
   entry: number | null;
   stop: number | null;
   target: number | null;

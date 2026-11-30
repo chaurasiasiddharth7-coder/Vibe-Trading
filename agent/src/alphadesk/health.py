@@ -111,7 +111,7 @@ def _board(strategy_id: str | None) -> list[dict[str, Any]]:
                      "pct": (_f(t.get("pnl_inr")) or 0) / (entry * qty) * 100 if entry and qty else None,
                      "pnl_inr": _f(t.get("pnl_inr")) or 0.0, "side": t.get("side"),
                      "source": "hand-closed" if t.get("exit_reason") == "manual" else (t.get("source") or "live"),
-                     "kronos": kronos_vote(t), "exit_reason": t.get("exit_reason"),
+                     "kronos": kronos_vote(t), "ta": _ta_rel(t), "exit_reason": t.get("exit_reason"),
                      "rule_version": t.get("rule_version")})
     rows.sort(key=lambda x: x["date"])
     return rows
@@ -237,6 +237,24 @@ def kronos_split(rows: list[dict[str, Any]] | None = None) -> list[dict[str, Any
         if sub or key not in ("unknown", "against"):
             out.append({"vote": key, "label": label, **summary(sub),
                         "by_side": {side: summary([r for r in sub if r.get("side") == side]) for side in ("LONG", "SHORT")}})
+    return out
+
+
+def _ta_rel(trade: dict[str, Any]) -> str:
+    from src.alphadesk.ta_agents import vote_relative
+
+    return vote_relative(trade)
+
+
+def ta_split(rows: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    """Results by the TradingAgents view recorded at entry, longs and shorts apart (practice trades only)."""
+    rows = records("signal_board")["live"] if rows is None else rows
+    out = []
+    for key, label in (("agrees", "TradingAgents agrees"), ("neutral", "TradingAgents says hold"),
+                       ("against", "TradingAgents disagrees"), ("unknown", "Not researched")):
+        sub = [r for r in rows if r.get("ta") == key]
+        out.append({"vote": key, "label": label, **summary(sub),
+                    "by_side": {side: summary([r for r in sub if r.get("side") == side]) for side in ("LONG", "SHORT")}})
     return out
 
 

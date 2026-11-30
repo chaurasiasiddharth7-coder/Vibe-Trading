@@ -108,6 +108,7 @@ def start_scan(universe: str, *, include_funds: bool) -> str:
         board = {**board, "just_closed": settled, "include_funds": include_funds}
         if not _forecast_available():
             save_last(universe, board)
+            _ask_tradingagents(board)
             return board
         save_last(universe, {**board, "forecast_pending": True})
         progress(0, len(members), phase="forecast")  # the page now loads the saved price-only board
@@ -116,9 +117,20 @@ def start_scan(universe: str, *, include_funds: bool) -> str:
                            progress=lambda d, t: progress(d, t, phase="forecast"))
         full = {**full, "just_closed": settled, "include_funds": include_funds}
         save_last(universe, full)
+        _ask_tradingagents(full)
         return full
 
     return _start("scan", f"{universe}:{int(include_funds)}", work)
+
+
+def _ask_tradingagents(board: dict) -> None:
+    """The TradingAgents indicator: today's top longs, in the background (never blocks or changes the board)."""
+    try:
+        from src.alphadesk import ta_agents
+
+        logger.info("TradingAgents: %s", ta_agents.run_daily(board.get("rows") or []))
+    except Exception:  # noqa: BLE001
+        logger.warning("TradingAgents indicator skipped", exc_info=True)
 
 
 def start_replay(universe: str) -> str:

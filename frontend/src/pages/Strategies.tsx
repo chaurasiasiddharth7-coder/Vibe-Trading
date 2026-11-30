@@ -16,6 +16,7 @@ import {
   type KronosRow,
   type Rules,
   type StrategyRow,
+  type TaStudy,
   type TestResult,
   type TrackStats,
 } from "@/lib/strategiesApi";
@@ -290,10 +291,10 @@ function HealthView({ h }: { h: Health }) {
   );
 }
 
-function KronosView({ rows }: { rows: KronosRow[] }) {
+function KronosView({ rows, title = "Kronos forecast vote", note }: { rows: KronosRow[]; title?: string; note?: string }) {
   return (
     <section className="space-y-1">
-      <h3 className="text-sm font-semibold">Kronos forecast vote</h3>
+      <h3 className="text-sm font-semibold">{title}</h3>
       <table className="w-full text-xs">
         <thead className="text-muted-foreground">
           <tr>
@@ -320,7 +321,93 @@ function KronosView({ rows }: { rows: KronosRow[] }) {
           ))}
         </tbody>
       </table>
-      <p className="text-xs text-muted-foreground">Live practice trades only. "Agrees" means the forecast pointed the trade's way.</p>
+      <p className="text-xs text-muted-foreground">{note ?? `Live practice trades only. "Agrees" means the forecast pointed the trade's way.`}</p>
+    </section>
+  );
+}
+
+const f2 = (v: number | null | undefined, d = 3) => (v == null ? "—" : v.toFixed(d));
+const pp = (v: number | null | undefined) => (v == null ? "—" : `${(v * 100).toFixed(2)}%`);
+const rng = (ci: number[] | null | undefined, fmt: (v: number) => string) => (ci ? `${fmt(ci[0])} to ${fmt(ci[1])}` : "—");
+
+/** The TradingAgents experiment, scored by its pre-registered rules against later NSE prices. */
+function TaStudyView() {
+  const [s, setS] = useState<TaStudy | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    strategiesApi
+      .taStudy()
+      .then((r) => (r.ok && r.data ? setS(r.data) : setErr(r.error || "Study unavailable")))
+      .catch((e) => setErr(String(e)));
+  }, []);
+  if (err) return <p className="text-xs text-muted-foreground">TradingAgents experiment: {err}</p>;
+  if (!s || s.days === 0) return null;
+  const tone2 = s.verdict.state === "edge" ? "text-emerald-700 dark:text-emerald-400" : s.verdict.state === "no_edge" ? "text-red-700 dark:text-red-400" : "";
+  return (
+    <section className="space-y-2" data-testid="ta-study">
+      <h3 className="text-sm font-semibold">TradingAgents experiment (pre-registered {s.prereg.version})</h3>
+      <p className={cn("text-sm font-medium", tone2)}>{s.verdict.text}</p>
+      {s.prereg.matches === false && (
+        <p className="text-xs text-red-700 dark:text-red-400">The pre-registration file no longer matches its stored hash. Treat this report as unofficial.</p>
+      )}
+      {s.leak_warning && (
+        <p className="text-xs text-amber-700 dark:text-amber-300">More than 5% of answers mention dates after their session (possible look-ahead).</p>
+      )}
+      {s.repeat.unreliable && (
+        <p className="text-xs text-amber-700 dark:text-amber-300">Asked twice, it often changes its mind (kappa {f2(s.repeat.kappa, 2)}): the view is too noisy to use.</p>
+      )}
+      <p className="text-xs text-muted-foreground">
+        {s.days} sessions · {s.enrolled.researched} researched, {s.enrolled.control} control (picked at random) · {s.answered} answered, {s.missing} missing, {s.leak_suspect} left out
+        for look-ahead · BUY {s.views.BUY} / HOLD {s.views.HOLD} / SELL {s.views.SELL}
+      </p>
+      <table className="w-full text-xs">
+        <thead className="text-muted-foreground">
+          <tr>
+            <th className="text-start font-medium px-2 py-1">Test</th>
+            <th className="text-end font-medium px-2 py-1">n</th>
+            <th className="text-end font-medium px-2 py-1">Result</th>
+            <th className="text-end font-medium px-2 py-1">95% range</th>
+            <th className="text-end font-medium px-2 py-1">p</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[s.h1, ...s.h1_secondary].map((h) => (
+            <tr key={h.horizon} className="border-t border-border">
+              <td className="px-2 py-1">
+                {h.horizon === s.h1.horizon ? <strong>Main: view vs {h.horizon}-day excess return (IC)</strong> : `View vs ${h.horizon}-day excess return (IC)`}
+              </td>
+              <td className="px-2 py-1 text-end font-mono tabular-nums">{h.n}</td>
+              <td className="px-2 py-1 text-end font-mono tabular-nums">{f2(h.ic)}</td>
+              <td className="px-2 py-1 text-end font-mono tabular-nums">{rng(h.ci95, (v) => v.toFixed(3))}</td>
+              <td className="px-2 py-1 text-end font-mono tabular-nums">{f2(h.p)}</td>
+            </tr>
+          ))}
+          <tr className="border-t border-border">
+            <td className="px-2 py-1">BUY minus random control, 10 days</td>
+            <td className="px-2 py-1 text-end font-mono tabular-nums">{s.h2.buy_minus_control.n}</td>
+            <td className={cn("px-2 py-1 text-end font-mono tabular-nums", tone(s.h2.buy_minus_control.diff))}>{pp(s.h2.buy_minus_control.diff)}</td>
+            <td className="px-2 py-1 text-end font-mono tabular-nums">{rng(s.h2.buy_minus_control.ci95, (v) => pp(v))}</td>
+            <td className="px-2 py-1 text-end">—</td>
+          </tr>
+          <tr className="border-t border-border">
+            <td className="px-2 py-1">HOLD or SELL minus random control</td>
+            <td className="px-2 py-1 text-end font-mono tabular-nums">{s.h2.hold_sell_minus_control.n}</td>
+            <td className={cn("px-2 py-1 text-end font-mono tabular-nums", tone(s.h2.hold_sell_minus_control.diff))}>{pp(s.h2.hold_sell_minus_control.diff)}</td>
+            <td className="px-2 py-1 text-end font-mono tabular-nums">{rng(s.h2.hold_sell_minus_control.ci95, (v) => pp(v))}</td>
+            <td className="px-2 py-1 text-end">—</td>
+          </tr>
+        </tbody>
+      </table>
+      <p className="text-xs text-muted-foreground">
+        Confidence check (Brier, lower is better): {f2(s.calibration.brier)} over {s.calibration.n} BUYs · Asked-twice agreement (kappa): {f2(s.repeat.kappa, 2)} over{" "}
+        {s.repeat.pairs} pairs · Overlap with the board score: {f2(s.overlap.with_board_score, 2)}, with Kronos: {f2(s.overlap.with_kronos, 2)}
+        {s.overlap.mostly_repeats ? " (mostly repeats what the desk already knows)" : ""} · Typical cost: {s.cost.median_tokens ? Math.round(s.cost.median_tokens).toLocaleString() : "—"} tokens,{" "}
+        {s.cost.median_minutes ? s.cost.median_minutes.toFixed(1) : "—"} min an answer.
+      </p>
+      <p className="text-xs text-muted-foreground">
+        The p value compares against the same views shuffled at random within each day. Only the main test decides; the rest is context. Excess return = the
+        stock minus NIFTY 500, from the NSE closing prices.
+      </p>
     </section>
   );
 }
@@ -669,6 +756,14 @@ function StrategyPanel({
       )}
       {row.health && <HealthView h={row.health} />}
       {row.kronos && row.kronos.length > 0 && <KronosView rows={row.kronos} />}
+      {row.tradingagents && row.tradingagents.some((k) => k.trades > 0) && (
+        <KronosView
+          rows={row.tradingagents}
+          title="TradingAgents view (indicator)"
+          note="Live practice trades only, by the TradingAgents view on the day each opened. Not randomised, so descriptive only; the experiment below is the real test."
+        />
+      )}
+      {row.id === "signal_board" && <TaStudyView />}
       {typeof row.tests_total === "number" && row.tests_total > 0 && (
         <p className={cn("text-xs", row.tests_total > (row.max_variations ?? 45) ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground")}>
           {row.tests_total} test{row.tests_total === 1 ? "" : "s"} run on this strategy

@@ -254,6 +254,29 @@ function TrustCard({
   );
 }
 
+const TA_TONE: Record<string, string> = {
+  BUY: "border-emerald-300 text-emerald-800 dark:border-emerald-800 dark:text-emerald-300",
+  HOLD: "border-border text-muted-foreground",
+  SELL: "border-rose-300 text-rose-800 dark:border-rose-800 dark:text-rose-300",
+};
+
+/** TradingAgents' research view: shown beside the board, never one of its votes. */
+function TaBadge({ ta }: { ta: NonNullable<BoardRow["ta"]> }) {
+  return (
+    <p className="text-xs flex flex-wrap items-baseline gap-1" data-testid="ta-badge" title={ta.reason || undefined}>
+      <span className={cn("font-semibold px-1.5 py-0.5 rounded border", TA_TONE[ta.verdict])}>
+        TradingAgents: {ta.verdict}
+        {ta.confidence != null ? ` ${ta.confidence}%` : ""}
+      </span>
+      <span className="text-muted-foreground">
+        experiment, not a vote · {ta.as_of}
+        {ta.leak_suspect ? " · mentions later dates, left out of the test" : ""}
+        {ta.reason ? ` · ${ta.reason}` : ""}
+      </span>
+    </p>
+  );
+}
+
 /** Collapsed until opened, so scanning a long list stays fast. */
 function IdeaAnalysis({ row, openTrade }: { row: BoardRow; openTrade: boolean }) {
   const [open, setOpen] = useState(false);
@@ -408,6 +431,7 @@ function IdeaCard({
         </p>
       )}
 
+      {row.ta && <TaBadge ta={row.ta} />}
       {tradeable && (
         <div className="mt-auto pt-1">
           <button

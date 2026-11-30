@@ -322,6 +322,8 @@ def _open_trade(row: dict[str, Any], *, risk_inr: float, plan: str, strategy_id:
         "plans": [{"plan": plan, "from": None}],
         "source": "live",
         "rule_version": RULE_VERSION if strategy_id is None else f"lab:{strategy_id}",
+        # TradingAgents' view when the trade opened (indicator only; tracked like the Kronos vote)
+        "ta_vote": ((row.get("ta") or {}).get("vote") if isinstance(row.get("ta"), dict) else None),
         # Snapshot of why the board picked it, so the reasoning survives
         # after the board changes its mind.
         "decision": {

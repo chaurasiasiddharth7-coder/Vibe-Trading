@@ -10,6 +10,7 @@ services:
       - .env                    # API_AUTH_KEY (required: the server refuses a non-loopback bind without it)
     environment:
       INTRADAY_SCHEDULER: "1"    # the two daily intraday jobs: opening scan 09:15 IST, closing settle 15:40 IST
+      TA_URL: "http://tradingagents:8790"   # TradingAgents indicator (paper-only vote on the signal board)
     volumes:
       - alphadesk-home:/home/vibe/.vibe-trading   # trades, backups, caches, model downloads
     cap_drop: [ALL]
@@ -19,5 +20,26 @@ services:
     pids_limit: 512
     restart: unless-stopped
 
+  # TradingAgents (Tauric Research): researches the signal board's top longs once a day and gives a
+  # BUY / HOLD / SELL view, shown as an extra indicator (never one of the board's four votes).
+  # Its model is 9router's (scripts/deploy_router.command writes /opt/9router-secrets/ta.env);
+  # without that file it starts idle and the indicator stays empty.
+  tradingagents:
+    build:
+      context: ./tradingagents
+    image: alphadesk-tradingagents:latest
+    env_file:
+      - path: /opt/9router-secrets/ta.env
+        required: false
+    volumes:
+      - ta-home:/home/ta/.tauric
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    cpus: 0.5
+    pids_limit: 256
+    restart: unless-stopped
+
 volumes:
   alphadesk-home:
+  ta-home:
