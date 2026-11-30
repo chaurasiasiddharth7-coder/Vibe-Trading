@@ -112,3 +112,8 @@ scripts/pr/
 deploy/paper_engine/data/
 deploy/paper_engine/www/
 deploy/paper_engine/.env
+scripts/.chat_*_key
+
+# 9router on the VPS: provider keys (deleted after sending) and dashboard password
+scripts/.router_providers.txt
+scripts/.router_login
