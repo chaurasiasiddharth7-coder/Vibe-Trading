@@ -166,6 +166,18 @@ if [ -s "$SECRETS/router_key" ]; then  # 9router (router_setup.sh) stays a model
 YAML
 fi
 
+if [ -f /opt/openbb/enabled ]; then  # OpenBB (openbb_setup.sh) stays a research tool when this file is rewritten
+  python3 - <<'PY'
+p = "librechat.yaml"
+s = open(p).read()
+if "mcpServers:" not in s:
+    block = "mcpServers:\n  openbb:\n    type: streamable-http\n    url: http://openbb-mcp:8001/mcp\n    timeout: 120000\n    serverInstructions: true\n"
+    s = s.replace("\nendpoints:", "\n" + block + "endpoints:", 1)
+    open(p, "w").write(s)
+PY
+  [ -f /opt/openbb/allow_domain ] && sed -i 's/^mcpServers:/mcpSettings:\n  allowedDomains:\n    - "openbb-mcp"\nmcpServers:/' librechat.yaml
+fi
+
 cat > docker-compose.override.yml <<'YAML'
 # Written by deploy_chat.command: reachable only through Caddy (127.0.0.1), with our librechat.yaml.
 services:
