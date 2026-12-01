@@ -22,7 +22,17 @@ def _yahoo(symbols, period="5y"):
         if df.empty:
             return s, None
         df.index = df.index.normalize()
-        return s, df[~df.index.duplicated(keep="last")]
+        df = df[~df.index.duplicated(keep="last")]
+        # Yahoo's daily series can lag a day or two behind; rebuild missing recent days from 5-minute bars
+        intr = yahoo.chart(yahoo.yticker(s), "5m", "5d")
+        if not intr.empty:
+            intr = intr[(intr.index.hour * 60 + intr.index.minute >= 555) & (intr.index.hour * 60 + intr.index.minute < 930)]
+            g = intr.groupby(intr.index.normalize()).agg(open=("open", "first"), high=("high", "max"), low=("low", "min"),
+                                                        close=("close", "last"), volume=("volume", "sum"))
+            extra = g[g.index > df.index.max()]
+            if len(extra):
+                df = pd.concat([df, extra[df.columns]])
+        return s, df
     with ThreadPoolExecutor(6) as ex:
         out = {s: df for s, df in ex.map(one, symbols) if df is not None}
     return out
@@ -58,8 +68,19 @@ def _kite(symbols, days=1100):
 def load_bars(symbols=None, source=None) -> dict[str, pd.DataFrame]:
     symbols = symbols or (UNIVERSE + ["NIFTY"] + ETFS)
     source = source or ("kite" if os.environ.get("KITE_API_KEY") and (os.environ.get("KITE_ACCESS_TOKEN") or (CACHE / "kite_token.txt").exists()) else "yahoo")
-    bars = _kite(symbols) if source == "kite" else _yahoo(symbols)
-    meta = {"source": source, "symbols": len(bars), "last_bar": str(max(d.index.max() for d in bars.values()).date()) if bars else None}
+    note = None
+    if source == "kite":
+        try:
+            bars = _kite(symbols)
+            if len(bars) < len(symbols) // 2:
+                raise RuntimeError(f"Kite returned only {len(bars)} of {len(symbols)} symbols")
+        except Exception as exc:  # expired daily token, network, etc. -> fall back so the day still runs
+            note = f"Kite failed ({type(exc).__name__}: {str(exc)[:120]}); used Yahoo. Run the Kite login before 9:00."
+            print(note)
+            source, bars = "yahoo", _yahoo(symbols)
+    else:
+        bars = _yahoo(symbols)
+    meta = {"source": source, "note": note, "symbols": len(bars), "last_bar": str(max(d.index.max() for d in bars.values()).date()) if bars else None}
     (CACHE / "bars_meta.json").write_text(json.dumps(meta))
     pd.to_pickle(bars, CACHE / "bars.pkl")
     return bars
