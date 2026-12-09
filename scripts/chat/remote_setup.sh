@@ -186,6 +186,16 @@ PY
   [ -f /opt/openbb/allow_domain ] && sed -i 's/^mcpServers:/mcpSettings:\n  allowedDomains:\n    - "openbb-mcp"\n    - "vibedesk-mcp"\nmcpServers:/' librechat.yaml
 fi
 
+if [ -s "$SECRETS/modelspec.yaml" ]; then  # the "Vibe desk" default spec (spec_setup.sh) stays
+  python3 - "$SECRETS/modelspec.yaml" <<'PY'
+import sys
+p = "librechat.yaml"; s = open(p).read()
+if "\nmodelSpecs:" not in s:
+    s = s.replace("\nendpoints:", "\n" + open(sys.argv[1]).read() + "endpoints:", 1)
+    open(p, "w").write(s)
+PY
+fi
+
 cat > docker-compose.override.yml <<'YAML'
 # Written by deploy_chat.command: reachable only through Caddy (127.0.0.1), with our librechat.yaml.
 services:
