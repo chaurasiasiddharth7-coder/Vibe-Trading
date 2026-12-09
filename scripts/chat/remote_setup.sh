@@ -175,7 +175,15 @@ if "mcpServers:" not in s:
     s = s.replace("\nendpoints:", "\n" + block + "endpoints:", 1)
     open(p, "w").write(s)
 PY
-  [ -f /opt/openbb/allow_domain ] && sed -i 's/^mcpServers:/mcpSettings:\n  allowedDomains:\n    - "openbb-mcp"\nmcpServers:/' librechat.yaml
+  if [ -f /opt/vibedesk/enabled ]; then  # the desk tools (vibedesk_setup.sh) stay too
+    python3 - <<'PY'
+p = "librechat.yaml"; s = open(p).read()
+if "  vibedesk:" not in s:
+    s = s.replace("mcpServers:\n", "mcpServers:\n  vibedesk:\n    type: streamable-http\n    url: http://vibedesk-mcp:8002/mcp\n    timeout: 120000\n    serverInstructions: true\n", 1)
+    open(p, "w").write(s)
+PY
+  fi
+  [ -f /opt/openbb/allow_domain ] && sed -i 's/^mcpServers:/mcpSettings:\n  allowedDomains:\n    - "openbb-mcp"\n    - "vibedesk-mcp"\nmcpServers:/' librechat.yaml
 fi
 
 cat > docker-compose.override.yml <<'YAML'

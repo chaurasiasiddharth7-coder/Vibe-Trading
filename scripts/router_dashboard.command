@@ -8,4 +8,4 @@ echo "Opening a private tunnel to the router on $H ..."
 ( sleep 3; open "http://localhost:$LPORT/dashboard" ) &
 echo "Dashboard: http://localhost:$LPORT/dashboard   (password: scripts/.router_login)"
 echo "Close this window when you're done."
-ssh -N -o ExitOnForwardFailure=yes -L "$LPORT:127.0.0.1:20128" "$H"
+ssh -N -o ExitOnForwardFailure=yes -L "$LPORT:127.0.0.1:20129" "$H"

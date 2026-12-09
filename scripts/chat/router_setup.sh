@@ -6,7 +6,7 @@
 set -u
 SECRETS=/opt/9router-secrets
 DATA=/opt/9router/data
-PORT=20128
+PORT=20129   # host port; 20128 is taken by a separate 9router service already on the server (user siddh)
 LC=/opt/librechat
 LC_SECRETS=/opt/librechat-secrets
 say() { echo "   $*"; }
@@ -123,8 +123,8 @@ if [ ! -s "$SECRETS/ta_key" ]; then
   tk=$(api POST /api/keys '{"name":"tradingagents"}' | python3 -c 'import sys,json; print(json.load(sys.stdin).get("key",""))' 2>/dev/null)
   [ -n "$tk" ] && (umask 077; printf '%s' "$tk" > "$SECRETS/ta_key") && say "Created." || say "Couldn't create it (TradingAgents stays idle)."
 fi
-if [ -s "$SECRETS/ta_key" ]; then
-  TA_MODEL="${TA_MODEL:-$(echo "$MODELS" | awk '{print $1}')}"
+if [ -s "$SECRETS/ta_key" ] && { [ ! -s "$SECRETS/ta.env" ] || [ -n "${TA_MODEL:-}" ]; }; then  # keep a working ta.env (ta_wire.sh)
+  TA_MODEL="${TA_MODEL:-oc/deepseek-v4.1-flash-free}"
   (umask 077; printf 'TRADINGAGENTS_BASE_URL=http://9router:20128/v1\nTRADINGAGENTS_MODEL=%s\nTRADINGAGENTS_MODEL_API_KEY=%s\n' \
     "$TA_MODEL" "$(cat "$SECRETS/ta_key")" > "$SECRETS/ta.env")
   chmod 600 "$SECRETS/ta.env"   # docker compose runs as root, so it can still read it
