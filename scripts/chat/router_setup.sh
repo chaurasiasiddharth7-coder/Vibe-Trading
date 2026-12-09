@@ -6,7 +6,7 @@
 set -u
 SECRETS=/opt/9router-secrets
 DATA=/opt/9router/data
-PORT=20128
+PORT=20129   # host port; 20128 is taken by a separate 9router service already on the server (user siddh)
 LC=/opt/librechat
 LC_SECRETS=/opt/librechat-secrets
 say() { echo "   $*"; }

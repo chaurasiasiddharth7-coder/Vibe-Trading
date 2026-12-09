@@ -17,10 +17,18 @@ export function GuardStrip() {
         .then((r) => alive && setG(r.data))
         .catch(() => alive && setG(null));
     void load();
-    const t = window.setInterval(load, 30_000);
+    // Ask only while the tab is showing; coming back refreshes at once.
+    const t = window.setInterval(() => {
+      if (!document.hidden) void load();
+    }, 30_000);
+    const onVisible = () => {
+      if (!document.hidden) void load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       alive = false;
       window.clearInterval(t);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
 

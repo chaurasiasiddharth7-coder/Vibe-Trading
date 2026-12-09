@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any, Awaitable, Callable
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 
 AuthDep = Callable[..., Awaitable[Any] | Any]
 
@@ -52,4 +52,8 @@ def register_auth_routes(
         URL. The returned ticket replaces the long-lived key in the SSE query
         string and is invalidated on first use.
         """
+        from src.alphadesk.wealth import is_owner
+
+        if not is_owner():  # a ticket is not tied to a person, so only the owner may hold one
+            raise HTTPException(status_code=403, detail="Live streams are for the owner's account.")
         return {"ticket": _mint_sse_ticket()}

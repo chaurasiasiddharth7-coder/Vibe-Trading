@@ -117,3 +117,7 @@ scripts/.chat_*_key
 # 9router on the VPS: provider keys (deleted after sending) and dashboard password
 scripts/.router_providers.txt
 scripts/.router_login
+
+# local run output and session handoff notes (contain account ids and server addresses)
+logs/
+SESSION_CONTEXT_*.md

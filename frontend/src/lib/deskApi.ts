@@ -209,6 +209,14 @@ export interface DeskUser {
   last_login_at: number | null;
 }
 
+export interface LiveTick {
+  symbol: string;
+  ltp: number;
+  prev_close: number | null;
+  change_pct: number | null;
+  ts: number;
+}
+
 type Ok<T> = { ok: boolean; data: T };
 const json = (body: unknown) => ({ body: JSON.stringify(body) });
 
@@ -235,6 +243,11 @@ export const desk = {
     request<Ok<DeskUser>>(`/api/desk/users/${encodeURIComponent(id)}/${action}`, { method: "POST", body: "{}" }),
 
   guard: () => request<Ok<GuardStatus>>("/api/desk/guard/status"),
+  ticks: (symbols: string[]) =>
+    request<Ok<{ ticks: Record<string, LiveTick>; reason: string | null }>>(
+      `/api/desk/ticks?symbols=${encodeURIComponent(symbols.join(","))}`,
+    ),
+  tickTicket: () => request<{ ticket: string }>("/api/desk/ticks/ticket", { method: "POST", body: "{}" }),
   groups: () => request<Ok<GroupsData>>("/api/desk/groups"),
   addGroup: (body: Partial<Group>) => request<Ok<Group>>("/api/desk/groups", { method: "POST", ...json(body) }),
   editGroup: (id: string, body: Partial<Group>) =>

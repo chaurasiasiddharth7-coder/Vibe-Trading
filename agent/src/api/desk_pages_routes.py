@@ -18,6 +18,11 @@ def register_desk_pages_routes(app: FastAPI, require_auth: Callable[..., Awaitab
     register_strategies_routes(app, require_auth)
     register_watchlist_routes(app, require_auth)
 
+    from src.api.security import require_event_stream_auth
+    from src.api.ticks_routes import register_ticks_routes
+
+    register_ticks_routes(app, require_auth, require_event_stream_auth)
+
     import os
 
     if os.environ.get("INTRADAY_SCHEDULER", "") == "1":  # the hosted server: keep the NSE price store current

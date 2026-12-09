@@ -138,6 +138,7 @@ app.add_middleware(
 app.middleware("http")(_reject_untrusted_loopback_host)
 app.middleware("http")(_spa_html_deep_link_fallback)
 app.middleware("http")(_apply_security_headers)
+from src.api.ratelimit import rate_limit_middleware as _rl; app.middleware("http")(_rl)  # last added = runs first
 
 # ============================================================================
 # Lifecycle hooks
@@ -160,6 +161,7 @@ async def _run_startup_preflight() -> None:
 
     run_preflight(console)
     _start_scheduled_research_executor()
+    from src.alphadesk.board_jobs import recover_safely; recover_safely()  # scans a restart cut short run again
     from src.config.accessor import get_env_config
 
     if get_env_config().agent_tuning.vibe_trading_channels_auto_start:

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useRef, useState, type KeyboardEvent } from "react";
+import { Suspense, lazy, useCallback, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { LayoutDashboard, X } from "lucide-react";
 import type { PaperTrade, TrackRecord } from "@/lib/api";
@@ -12,6 +12,9 @@ import { CustomizePanel } from "@/components/desk/CustomizePanel";
 import { investedDate } from "@/components/desk/tradeFilters";
 import { DeskPrefsProvider, useDeskPrefs, visibleTiles } from "@/lib/deskPrefs";
 import { GuardStrip } from "@/components/desk/GuardStrip";
+import { LiveWatch } from "@/components/desk/LiveWatch";
+import { withLivePrices } from "@/components/desk/liveTrades";
+import { useLiveTicks } from "@/hooks/useLiveTicks";
 
 const Desk = lazy(() => import("@/pages/Desk").then((m) => ({ default: m.Desk })));
 
@@ -95,7 +98,10 @@ function DashboardView() {
   const [trades, setTrades] = useState<PaperTrade[]>([]);
   const [track, setTrack] = useState<TrackRecord | null>(null);
   const [chartSeen, setChartSeen] = useState(tab === "chart");
-  const tiles = tileViews(trades);
+  const openSymbols = useMemo(() => trades.filter((t) => t.status === "OPEN").map((t) => t.symbol), [trades]);
+  const live = useLiveTicks(openSymbols);
+  const liveTrades = useMemo(() => withLivePrices(trades, live.ticks), [trades, live.ticks]);
+  const tiles = tileViews(liveTrades);
   const shownTiles = visibleTiles(prefs).filter((id) => tiles[id]);
   const [needsKey, setNeedsKey] = useState(false);
   const [welcome, setWelcome] = useState(() => !readDismissed());
@@ -129,7 +135,7 @@ function DashboardView() {
     }
   };
 
-  const open = trades.filter((t) => t.status === "OPEN");
+  const open = liveTrades.filter((t) => t.status === "OPEN");
   const attention = open.filter((t) => t.suggestion && t.suggestion.action !== "hold");
 
   return (
@@ -170,6 +176,7 @@ function DashboardView() {
             ))}
           </dl>
         )}
+        <LiveWatch trades={liveTrades} ticks={live.ticks} status={live.status} />
         <p className="text-xs text-muted-foreground">{track ? trustSentence(track) : needsKey ? "Waiting for your server key to load your trades." : "Loading your track record…"}</p>
         {attention.length > 0 && (
           <button

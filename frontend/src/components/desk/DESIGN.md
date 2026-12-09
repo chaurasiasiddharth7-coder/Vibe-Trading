@@ -233,3 +233,15 @@ No scan yet: one sentence on when it runs. Skipped day: "No trade for DATE" + wh
 ### Motion
 
 Row tint and chevron rotation (150ms `ease-out`), spinner on the running button, progress bar. `motion-reduce` disables all of them. No count-ups, no chart animation.
+
+## Dashboard: live prices ("Open trades right now")
+
+- A section under the summary tiles, only when the account may see live prices (owner) and there is an open trade. One line per open trade: symbol and Buy/Short word, live price, today's move, distance to take-profit and cut-loss (sm and up), and the result in rupees. Result keeps its sign (+ or −) next to the colour.
+- The "Open trades" and "Winning now" tiles and the "could use a look" count use the live result. Source: one server-sent-events stream shared by all viewers (`/api/desk/ticks/stream`); if it cannot stay up it asks every 10 seconds. Status text: "Live prices" / "Prices every 10 seconds" / "Connecting to live prices…".
+- Motion: none added. Numbers change in place. No flash, no count-up (Tier C stays forbidden for money figures).
+- Closed trades and symbols with no price keep the server's end-of-day numbers.
+
+| Moment | What moves | Why | Reduced motion |
+|---|---|---|---|
+| A tick arrives | The price, day move and result text change in place | Freshness is the number itself, not an effect | Same |
+| Stream drops | Status text changes to "Prices every 10 seconds" | Tells the person prices are slower, no banner | Same |
