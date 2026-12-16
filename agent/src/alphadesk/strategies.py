@@ -43,6 +43,8 @@ _LOCK = threading.RLock()
 LIVE_LOCKED_REASON = ("Live trading is locked. On 19 Nov 2026 you set the rule: Kite for prices only, every trade "
                       "paper. The switch unlocks only when that rule is lifted in writing and every gate item passes.")
 BUILTINS = ("signal_board", "intraday", "btst")
+# Order block profiles (order_blocks.py): one entry, three payoffs. Paper switch off until you turn it on.
+ORDER_BLOCK_IDS = ("ob_low", "ob_medium", "ob_high")
 # Strategies to test on past prices before anything else (no paper engine): intraday/ict.py
 RESEARCH_SETUPS = (
     ("ict_orb_fvg", "ORB + fair value gap (r/Trading)",
@@ -510,7 +512,7 @@ def paper_on(strategy_id: str) -> bool:
 def set_paper(strategy_id: str, on: bool) -> dict[str, Any]:
     with _LOCK:
         data = _load()
-        known = set(BUILTINS) | {c["id"] for c in data["custom"]}
+        known = set(BUILTINS) | set(ORDER_BLOCK_IDS) | {c["id"] for c in data["custom"]}
         if strategy_id not in known:
             raise StrategyError("No such strategy in this profile.")
         if on and strategy_id.startswith("lab_"):
@@ -728,6 +730,17 @@ def scan_all_profiles(now: datetime | None = None) -> list[str]:
                     done.append(f"{pid or 'owner'}:{c['id']}:{len(res['opened'])}")
                 except Exception as exc:  # noqa: BLE001 - one bad strategy must not stop the rest
                     logger.warning("paper scan %s/%s failed: %s", pid, c["id"], exc)
+            ob_on = [sid for sid in ORDER_BLOCK_IDS if paper_on(sid)]
+            if ob_on:
+                from src.alphadesk import order_blocks as OB
+
+                idx_up = OB.index_up()
+                for sid in ob_on:
+                    try:
+                        res = OB.paper_scan(sid, idx_up=idx_up)
+                        done.append(f"{pid or 'owner'}:{sid}:{len(res['opened'])}")
+                    except Exception as exc:  # noqa: BLE001
+                        logger.warning("order block paper scan %s/%s failed: %s", pid, sid, exc)
     return done
 
 
@@ -977,6 +990,20 @@ def _entries_for_profile(pid: str | None, owner_name: str) -> list[dict[str, Any
         entries.append({**base(sid, name, "built-in", rules_text=rules, paper_stats=None,
                                source="r/Trading post, 'Giving away what made me $120K in prop firm payouts'"),
                         "paper": None, "test_only": True})
+    from src.alphadesk import order_blocks as OB
+
+    for sid in ORDER_BLOCK_IDS:  # paper only; the study's result stands in for a Lab test
+        prof, st = OB.PROFILES[sid], OB.STUDY["longs"][sid]
+        entries.append(base(sid, prof["name"], "built-in", paper_stats=_ledger_stats(_board_trades(sid)),
+                            source="Rebuilt from order-block.com's disclosures and stoclio.in's methodology",
+                            rules_text=["Buy the first retest of a bullish order block (last down candle before a move that "
+                                        "breaks the latest swing high), stock and Nifty above their 200-day averages",
+                                        "Limit order at the block's top for 10 sessions; stop 0.2 ATR under its low",
+                                        prof["how"] + " Out after 20 sessions.", *OB.study_lines(sid)],
+                            study={**{k: OB.STUDY[k] for k in ("on", "verdict")}, "report": OB.REPORT},
+                            last_test={"summary": {"avg_pct": st["avg_trade_pct"], "trades": st["trades"],
+                                                   "win_rate": st["win_rate_pct"], "profit_factor": st["profit_factor"]},
+                                       "gate": {"passed": False}, "ran_at": OB.STUDY["on"], "years": 14}))
     for sid, name, rules, retired, src in RETIRED:
         entries.append({**base(sid, name, "built-in", rules_text=rules, paper_stats=None, source=src),
                         "paper": None, "test_only": True, "retired": retired})
@@ -989,7 +1016,7 @@ def _entries_for_profile(pid: str | None, owner_name: str) -> list[dict[str, Any
                  tests_run=len(tests))
         entries.append(e)
     for e in entries:
-        if e["kind"] == "built-in":  # past tests of the built-ins (strategies_builtin)
+        if e["kind"] == "built-in" and not e.get("study"):  # past tests of the built-ins (strategies_builtin)
             tests = data["tests"].get(e["id"]) or []
             e["testable"] = e["id"] in ("signal_board", "btst", "intraday") or e["id"].startswith("ict_")
             e["last_test"] = {k: tests[-1].get(k) for k in ("summary", "gate", "ran_at", "years")} if tests else None
@@ -1037,7 +1064,10 @@ def catalogue(include_all_profiles: bool) -> dict[str, Any]:
 def detail(sid: str) -> dict[str, Any]:
     data = _load()
     rec = next((c for c in data["custom"] if c["id"] == sid), None)
-    trades = _board_trades(sid if sid.startswith("lab_") else None) if (rec or sid == "signal_board") else []
+    if sid in ORDER_BLOCK_IDS:
+        trades = _board_trades(sid)
+    else:
+        trades = _board_trades(sid if sid.startswith("lab_") else None) if (rec or sid == "signal_board") else []
     return {"strategy": rec, "tests": data["tests"].get(sid) or [],
             "paper_trades": sorted(trades, key=lambda t: str(t.get("opened_at") or ""), reverse=True)[:100],
             "switch": data["switches"].get(sid) or {}}

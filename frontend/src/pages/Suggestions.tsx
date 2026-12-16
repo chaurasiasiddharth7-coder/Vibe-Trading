@@ -4,6 +4,7 @@ import { desk, rupees, ASSET_LABEL, type Suggestion } from "@/lib/deskApi";
 import { useSession } from "@/lib/session";
 import { Chip, Empty, Note, Page, PageHeader, Tiles } from "@/components/shell/ui";
 import { cn } from "@/lib/utils";
+import { OrderBlockBoard } from "@/components/desk/OrderBlockBoard";
 
 const ACTION = {
   buy: { label: "Buy idea", cls: "text-emerald-700 dark:text-emerald-400 border-emerald-700/40" },
@@ -24,6 +25,7 @@ export function Suggestions() {
   const [type, setType] = useState<string>("all");
   const [risky, setRisky] = useState(false);
   const [limit, setLimit] = useState(PAGE);
+  const [view, setView] = useState<"ideas" | "blocks">("ideas");
 
   useEffect(() => {
     desk
@@ -43,7 +45,17 @@ export function Suggestions() {
 
   return (
     <Page>
-      <PageHeader title="Suggestions" sub={disclaimer || "Model ideas, not advice."} />
+      <PageHeader
+        title="Suggestions"
+        sub={disclaimer || "Model ideas, not advice."}
+        right={
+          <div className="flex gap-2" role="group" aria-label="View">
+            <Chip active={view === "ideas"} onClick={() => setView("ideas")}>Ideas</Chip>
+            <Chip active={view === "blocks"} onClick={() => setView("blocks")}>Order blocks</Chip>
+          </div>
+        }
+      />
+      {view === "blocks" ? <OrderBlockBoard /> : <>
       <Tiles
         chosen={prefs.tiles_by_page.suggestions}
         tiles={[
@@ -100,6 +112,7 @@ export function Suggestions() {
           Show more ({shown.length - limit} left)
         </button>
       )}
+      </>}
     </Page>
   );
 }
