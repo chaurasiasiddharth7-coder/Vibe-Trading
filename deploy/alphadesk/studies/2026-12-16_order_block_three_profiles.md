@@ -1,8 +1,9 @@
 # Order blocks, three risk profiles: daily NSE backtest
 
-> Added to the desk on 16 Dec 2026 as paper-only strategies. All three failed this study; on 17 Dec
-> Sid chose to paper trade them anyway, so paper is on by default (longs, Nifty 200). The live
-> switch stays locked.
+> Added to the desk on 16 Dec 2026 as paper-only strategies. All three failed this study. Paper traded
+> briefly from 17 Dec, then retired as strategies the same day at Sid's request: order blocks stay on the
+> Suggestions page as a board of ideas only. A follow-up test of four filters (sweep, price gap, time exits,
+> weekly blocks; 30 versions) found none that beat holding the Nifty 200.
 
 Goal: build an order block (OB) strategy in the style of order-block.com, run it at three
 profit ratios (low, medium and high risk), and build a suggestion board like the site's
