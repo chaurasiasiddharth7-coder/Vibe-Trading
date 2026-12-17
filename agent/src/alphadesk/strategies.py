@@ -43,8 +43,9 @@ _LOCK = threading.RLock()
 LIVE_LOCKED_REASON = ("Live trading is locked. On 19 Nov 2026 you set the rule: Kite for prices only, every trade "
                       "paper. The switch unlocks only when that rule is lifted in writing and every gate item passes.")
 BUILTINS = ("signal_board", "intraday", "btst")
-# Order block profiles (order_blocks.py): one entry, three payoffs. Paper switch off until you turn it on.
-ORDER_BLOCK_IDS = ("ob_low", "ob_medium", "ob_high")
+# Order block profiles (order_blocks.py): retired as strategies on 17 Dec 2026 (Sid: order blocks are for the
+# suggestion board only). Empty, so nothing paper trades them; any open ob_* paper trades finish on their exits.
+ORDER_BLOCK_IDS: tuple[str, ...] = ()
 # Strategies to test on past prices before anything else (no paper engine): intraday/ict.py
 RESEARCH_SETUPS = (
     ("ict_orb_fvg", "ORB + fair value gap (r/Trading)",
@@ -67,6 +68,19 @@ RETIRED = (
                   "Caveat: option prices were modelled from realised volatility (no real option chain)"],
       "report": "deploy/alphadesk/studies/2026-11-27_nifty_bull_call_spread.md"},
      "https://github.com/chaurasiasiddharth7-coder/Vibe-Trading/pull/12"),
+    ("ob_profiles", "Order blocks, three risk profiles (1.5R, 2.5R, 4R)",
+     ["Buy the first retest of a bullish order block (last down candle before a break of the latest swing high), "
+      "stock and Nifty above their 200-day averages; stop 0.2 ATR under the block",
+      "Targets 1.5R fixed, 2.5R with breakeven at 1R, 4R with a 1.5 ATR trail; out after 20 sessions",
+      "Order blocks stay on the Suggestions page as a board of ideas, not as a strategy"],
+     {"on": "2026-12-17", "verdict": "Failed: loses after costs, no better than random price levels, far behind the Nifty 200.",
+      "results": ["Nifty 200 buy-and-hold: +11.9% a year (2013 to Dec 2026)",
+                  "Longs: -5.3%, -4.0% and -4.2% a year; random levels +0.4% to +1.4%",
+                  "Filters (17 Dec, 30 versions): sweep, price gap, time exits and weekly blocks; none beat holding the index",
+                  "Best: sweep plus gap with a 10-day exit, +2.0% a year vs +1.3% on random levels; likely luck (best of 30)",
+                  "Paper traded briefly from 17 Dec 2026, then retired the same day at Sid's request"],
+      "report": "deploy/alphadesk/studies/2026-12-16_order_block_three_profiles.md"},
+     "https://github.com/chaurasiasiddharth7-coder/Vibe-Trading/pull/20"),
 )
 DEFAULT_COST_PCT = 0.25  # round trip, % of price (same as the P7 exit test)
 MAX_SYMBOLS = 100
@@ -503,11 +517,11 @@ def _save(data: dict[str, Any]) -> None:
 
 def paper_on(strategy_id: str) -> bool:
     """Is paper trading on for this strategy in the current profile? Built-ins default to on, lab ones to off.
-    The order block profiles failed their backtest but default to on: Sid chose to paper trade them (17 Dec 2026)."""
+    """
     sw = (_load()["switches"].get(strategy_id) or {})
     if "paper" in sw:
         return bool(sw["paper"])
-    return strategy_id in BUILTINS or strategy_id in ORDER_BLOCK_IDS
+    return strategy_id in BUILTINS
 
 
 def set_paper(strategy_id: str, on: bool) -> dict[str, Any]:
