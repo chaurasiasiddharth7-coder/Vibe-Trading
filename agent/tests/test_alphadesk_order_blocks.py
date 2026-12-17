@@ -148,15 +148,15 @@ def test_live_board_with_quotes(monkeypatch):
     assert out["study"]["verdict"].startswith("Failed")
 
 
-def test_catalogue_lists_the_profiles_paper_off_by_default(home):
+def test_catalogue_lists_the_profiles_paper_on_by_default(home):
     from src.alphadesk import strategies as S
 
     rows = {r["id"]: r for r in S.catalogue(False)["strategies"]}
     for sid in S.ORDER_BLOCK_IDS:
         r = rows[sid]
-        assert r["paper"] is False and r["live_locked"] and r["last_test"]["gate"]["passed"] is False
+        assert r["paper"] is True and r["live_locked"] and r["live"] is False and r["last_test"]["gate"]["passed"] is False
         assert r["study"]["verdict"].startswith("Failed")
-    S.set_paper("ob_medium", True)
+    S.set_paper("ob_low", False)
     assert S.paper_on("ob_medium") and not S.paper_on("ob_low")
     with pytest.raises(S.StrategyError):
         S.set_live("ob_medium", True)

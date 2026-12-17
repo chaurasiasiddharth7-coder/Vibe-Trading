@@ -502,11 +502,12 @@ def _save(data: dict[str, Any]) -> None:
 
 
 def paper_on(strategy_id: str) -> bool:
-    """Is paper trading on for this strategy in the current profile? Built-ins default to on, lab ones to off."""
+    """Is paper trading on for this strategy in the current profile? Built-ins default to on, lab ones to off.
+    The order block profiles failed their backtest but default to on: Sid chose to paper trade them (17 Dec 2026)."""
     sw = (_load()["switches"].get(strategy_id) or {})
     if "paper" in sw:
         return bool(sw["paper"])
-    return strategy_id in BUILTINS
+    return strategy_id in BUILTINS or strategy_id in ORDER_BLOCK_IDS
 
 
 def set_paper(strategy_id: str, on: bool) -> dict[str, Any]:
