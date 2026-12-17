@@ -891,6 +891,21 @@ def register_alphadesk_routes(
             logger.exception("break-retest failed for %s", symbol)
             raise HTTPException(status_code=503, detail=str(exc)) from exc
 
+    @app.get("/api/desk/orderblock/board", dependencies=[Depends(require_auth)])
+    def get_orderblock_board(universe: str = Query("nifty200", max_length=24)) -> dict[str, Any]:
+        """Liquidity board (clean one-way movers, strongest first) with order block plans in three risk profiles.
+        Paper ideas only; the rule failed its backtest (see the study in the response)."""
+        from src.alphadesk import order_blocks as OB
+        from src.alphadesk.index_lists import UNIVERSES
+
+        if universe not in UNIVERSES:
+            raise HTTPException(status_code=400, detail="Pick a stock list such as nifty200.")
+        try:
+            return {"ok": True, "data": OB.live_board(universe)}
+        except Exception as exc:
+            logger.exception("order block board failed for %s", universe)
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+
     @app.get("/api/desk/sentiment/{symbol}", dependencies=[Depends(require_auth)])
     def get_sentiment(symbol: str) -> dict[str, Any]:
         from src.alphadesk.engines.sentiment_engine import diagnose, proposal_for_symbol

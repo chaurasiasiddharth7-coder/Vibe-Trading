@@ -166,7 +166,7 @@ def records(strategy_id: str) -> dict[str, list[dict[str, Any]]]:
     try:
         if strategy_id == "signal_board":
             return {"live": _board(None), "replay": []}
-        if strategy_id.startswith("lab_"):
+        if strategy_id.startswith(("lab_", "ob_")):
             return {"live": _board(strategy_id), "replay": []}
         if strategy_id == "intraday":
             live, replay = _intraday()
@@ -300,7 +300,7 @@ def check() -> list[dict[str, Any]]:
 
     apply_audit_pauses()
     data = S._load()
-    ids = ["signal_board", "intraday", "btst"] + [c["id"] for c in data["custom"] if not c.get("archived")]
+    ids = ["signal_board", "intraday", "btst", *S.ORDER_BLOCK_IDS] + [c["id"] for c in data["custom"] if not c.get("archived")]
     report = []
     for sid in ids:
         h = strategy_health(sid)

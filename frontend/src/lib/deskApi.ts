@@ -142,6 +142,48 @@ export interface WealthData {
   note: string | null;
 }
 
+export interface OrderBlockPlan {
+  entry: number;
+  stop: number;
+  risk: number;
+  r1: number;
+  r2: number;
+  target: number;
+  rr: string;
+  exit: string;
+}
+
+export interface OrderBlockRow {
+  symbol: string;
+  as_of: string;
+  last: number;
+  open: number;
+  change_from_open_pct: number;
+  score: number;
+  avg_range_pct: number | null;
+  side: "LONG" | "SHORT" | null;
+  trend: "up" | "down" | null;
+  block: { top: number; bottom: number; formed: string; candle: string; impulse_atr: number; distance_atr: number } | null;
+  plans: Record<string, OrderBlockPlan> | null;
+  rank_score?: number;
+  conviction?: number;
+  checks?: Record<string, boolean>;
+}
+
+export interface OrderBlockBoard {
+  universe: string;
+  source: "kite" | "nse_eod";
+  stocks: number;
+  as_of: string | null;
+  index_up: boolean | null;
+  bullish: OrderBlockRow[];
+  bearish: OrderBlockRow[];
+  choppy: number;
+  profiles: Record<string, { name: string; how: string; target_r: number }>;
+  study: { verdict: string; on: string; report: string; longs: Record<string, { cagr_pct: number; random_cagr_pct: number; trades: number }> };
+  disclaimer: string;
+}
+
 export interface Suggestion {
   id: string;
   symbol: string;
@@ -262,6 +304,8 @@ export const desk = {
     ),
   wealth: () => request<Ok<WealthData>>("/api/desk/wealth"),
   suggestions: () => request<Ok<{ cards: Suggestion[]; as_of: string | null; disclaimer: string }>>("/api/desk/suggestions"),
+  orderBlockBoard: (universe = "nifty200") =>
+    request<Ok<OrderBlockBoard>>(`/api/desk/orderblock/board?universe=${encodeURIComponent(universe)}`),
 };
 
 /** Signed rupees, Indian grouping, no decimals by default. */
