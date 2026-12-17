@@ -337,9 +337,10 @@ def test_routes_page_access_viewer_and_cross_profile(home, monkeypatch):
     assert c.put("/api/desk/strategies/btst/paper", json={"on": False}).status_code == 403
 
 
-def test_retired_strategies_are_listed_but_never_tradeable(home):
-    row = next(r for r in S.catalogue(False)["strategies"] if r["id"] == "nifty_bull_call_spread")
+@pytest.mark.parametrize("sid", [r[0] for r in S.RETIRED])
+def test_retired_strategies_are_listed_but_never_tradeable(home, sid):
+    row = next(r for r in S.catalogue(False)["strategies"] if r["id"] == sid)
     assert row["retired"]["verdict"].startswith("Failed") and row["paper"] is None and not row.get("testable")
     assert (Path(__file__).resolve().parents[2] / row["retired"]["report"]).is_file()
     with pytest.raises(S.StrategyError):
-        S.set_paper("nifty_bull_call_spread", True)
+        S.set_paper(sid, True)
