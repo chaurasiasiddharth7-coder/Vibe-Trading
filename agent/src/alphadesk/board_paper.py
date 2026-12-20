@@ -300,7 +300,10 @@ def _open_trade(row: dict[str, Any], *, risk_inr: float, plan: str, strategy_id:
     if not entry or not stop or not target:
         raise ValueError("row has no entry / stop / target")
     symbol = str(row["symbol"])
-    if any(t["symbol"] == symbol and t["status"] == "OPEN" for t in list_trades()):
+    # The board allows one open trade per stock. A strategy trade only clashes with its own strategy's trades,
+    # so strategies that share entries (the order block profiles) can be compared side by side.
+    if any(t["symbol"] == symbol and t["status"] == "OPEN" and (strategy_id is None or t.get("strategy_id") == strategy_id)
+           for t in list_trades()):
         raise ValueError(f"{symbol} already has an open paper trade")
     risk_per_share = abs(float(entry) - float(stop))
     qty = max(1, math.floor(float(risk_inr) / risk_per_share))
