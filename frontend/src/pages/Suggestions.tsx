@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { StockLink } from "@/components/desk/StockSheet";
 import { desk, rupees, ASSET_LABEL, type Suggestion } from "@/lib/deskApi";
 import { useSession } from "@/lib/session";
@@ -55,7 +56,12 @@ export function Suggestions() {
           </div>
         }
       />
-      {view === "blocks" ? <OrderBlockBoard /> : <>
+      {view === "blocks" ? <>
+        <Link to="/suggestions/orderblocks" className="inline-flex min-h-10 items-center rounded-md border border-border px-4 text-sm font-medium">
+          Open the full order block page: board, setups, charts and Market X-Ray
+        </Link>
+        <OrderBlockBoard />
+      </> : <>
       <Tiles
         chosen={prefs.tiles_by_page.suggestions}
         tiles={[

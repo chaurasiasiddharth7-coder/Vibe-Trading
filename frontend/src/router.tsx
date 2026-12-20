@@ -35,6 +35,7 @@ const Portfolio = lazy(() => import("@/pages/Portfolio").then((m) => ({ default:
 const Fno = lazy(() => import("@/pages/Fno").then((m) => ({ default: m.Fno })));
 const Wealth = lazy(() => import("@/pages/Wealth").then((m) => ({ default: m.Wealth })));
 const Suggestions = lazy(() => import("@/pages/Suggestions").then((m) => ({ default: m.Suggestions })));
+const OrderBlocks = lazy(() => import("@/pages/OrderBlocks").then((m) => ({ default: m.OrderBlocks })));
 const Strategies = lazy(() => import("@/pages/Strategies").then((m) => ({ default: m.Strategies })));
 const UsersPage = lazy(() => import("@/pages/Users").then((m) => ({ default: m.UsersPage })));
 const Watchlist = lazy(() => import("@/pages/Watchlist").then((m) => ({ default: m.Watchlist })));
@@ -109,6 +110,7 @@ const dashboardRoutes = [
   { path: "/fno", element: wrap(Fno) },
   { path: "/wealth", element: wrap(Wealth) },
   { path: "/suggestions", element: wrap(Suggestions) },
+  { path: "/suggestions/orderblocks", element: wrap(OrderBlocks) },
   { path: "/strategies", element: wrap(Strategies) },
   { path: "/users", element: wrap(UsersPage) },
   { path: "/layout", element: wrap(MyLayout) },
