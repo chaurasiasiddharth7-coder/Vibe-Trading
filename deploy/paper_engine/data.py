@@ -32,6 +32,10 @@ def _yahoo(symbols, period="5y"):
             extra = g[g.index > df.index.max()]
             if len(extra):
                 df = pd.concat([df, extra[df.columns]])
+        # Before 15:45 IST today's bar is still forming: drop it so a run during market hours can't lock in a half day
+        now = pd.Timestamp.now(tz="Asia/Kolkata").tz_localize(None)
+        if now.hour * 60 + now.minute < 945:
+            df = df[df.index < now.normalize()]
         return s, df
     with ThreadPoolExecutor(6) as ex:
         out = {s: df for s, df in ex.map(one, symbols) if df is not None}

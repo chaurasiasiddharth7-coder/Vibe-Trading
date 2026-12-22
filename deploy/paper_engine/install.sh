@@ -55,11 +55,11 @@ systemctl daemon-reload
 systemctl enable --now vt-web >/dev/null
 systemctl restart vt-web
 
-echo "==> Daily schedule (16:15 IST Mon-Fri = 10:45 UTC; ORB check 16:30 IST)"
+echo "==> Daily schedule (16:15 IST Mon-Fri; ORB check 16:30 IST; times follow the server clock, which runs on India time)"
 cat > /etc/cron.d/vt_engine <<EOF
 SHELL=/bin/bash
-45 10 * * 1-5 root cd $APP && set -a && . ./.env && set +a && ./venv/bin/python run_daily.py >> data/daily.log 2>&1
-0 11 * * 1-5 root cd $APP && set -a && . ./.env && set +a && ./venv/bin/python intraday_orb.py >> data/orb.log 2>&1
+15 16 * * 1-5 root cd $APP && set -a && . ./.env && set +a && ./venv/bin/python run_daily.py >> data/daily.log 2>&1
+30 16 * * 1-5 root cd $APP && set -a && . ./.env && set +a && ./venv/bin/python intraday_orb.py >> data/orb.log 2>&1
 EOF
 chmod 644 /etc/cron.d/vt_engine
 
