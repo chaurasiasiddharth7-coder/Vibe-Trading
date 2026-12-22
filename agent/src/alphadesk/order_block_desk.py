@@ -60,7 +60,12 @@ CANNOT_PREDICT = [
     "on it.",
     "Rank orders today's stocks by how cleanly they moved and how close they sit to a waiting block. It says where "
     "to look, not what will happen.",
+    "Bullish setups are listed calmest first (22 Dec 2026 test, 148,386 past setups): the biggest clean up-moves did "
+    "worse than average the next week. Even the calmest-first top 5 lost about 0.1% over 5 days after costs.",
 ]
+# Bullish Setups order (scripts/ob_rank_study.py, 22 Dec 2026): equal-weight percentile ranks among today's bullish
+# setups, chosen on 2013-2019 and checked on 2020-2026. True = higher is better.
+BULL_ORDER = (("atr_pct", False), ("rel_volume", False), ("score", False), ("from_52w_high_pct", True), ("block_age", True))
 
 
 # --- small indicators on daily bars --------------------------------------------------------------------------
@@ -279,7 +284,8 @@ def xray_row(symbol: str, df: pd.DataFrame, quote: dict[str, Any] | None = None,
         return {"side": b.side, "top": round(b.top, 2), "bottom": round(b.bottom, 2),
                 "candle": str(base.index[b.candle])[:10], "formed": str(base.index[b.formed])[:10],
                 "impulse_atr": b.impulse_atr, "distance_atr": None if dist is None else round(0.0 if inside else dist, 2),
-                "inside": inside, "sweep": swept(h_arr, l_arr, b), "gap": gapped(h_arr, l_arr, b)}
+                "inside": inside, "sweep": swept(h_arr, l_arr, b), "gap": gapped(h_arr, l_arr, b),
+                "age": len(base) - 1 - b.formed}
 
     by_side: dict[str, tuple[OB.Block, float] | None] = {"LONG": None, "SHORT": None}
     for s in ("LONG", "SHORT"):
@@ -597,7 +603,7 @@ def desk(universe: str = "fno", *, loader=None, quotes=None, market=None, oi=Non
 
     bull = sorted((r for r in rows if r["score"] > 0), key=lambda r: -r["score"])[:BOARD_SIZE]
     bear = sorted((r for r in rows if r["score"] < 0), key=lambda r: r["score"])[:BOARD_SIZE]
-    setups = sorted((r for r in rows if r["rank"] > 0 and r["plan"]), key=lambda r: -r["rank"])[:SETUPS_SIZE]
+    setups = setups_list(rows)
     counts = {"bullish": sum(r["score"] > 0 for r in rows), "bearish": sum(r["score"] < 0 for r in rows),
               "choppy": sum(r["score"] == 0 for r in rows), "with_block": sum(bool(r["plan"]) for r in rows)}
     rows.sort(key=lambda r: (-r["rank"], r["block"]["distance_atr"] if r["block"] and r["block"]["distance_atr"] is not None else 99))
@@ -617,6 +623,32 @@ def desk(universe: str = "fno", *, loader=None, quotes=None, market=None, oi=Non
         with _LOCK:
             _CACHE[key] = (t_now, out)
     return out
+
+
+def bull_order(rows: list[dict[str, Any]]) -> None:
+    """Set ``setup_order`` (0-100, higher first) on today's bullish setups: calmer stock, normal volume, smaller
+    move today, nearer the 52-week high, older waiting block. A missing value counts as the middle."""
+    bulls = [r for r in rows if r["rank"] > 0 and r["plan"] and r["bias"] == "LONG"]
+    if not bulls:
+        return
+    total = np.zeros(len(bulls))
+    for key, higher_better in BULL_ORDER:
+        vals = pd.Series([(r["block"] or {}).get("age") if key == "block_age" else r.get(key) for r in bulls], dtype=float)
+        pr = vals.rank(pct=True, ascending=higher_better).fillna(0.5)
+        total += pr.to_numpy()
+    for r, v in zip(bulls, total / len(BULL_ORDER)):
+        r["setup_order"] = round(float(v) * 100, 1)
+
+
+def setups_list(rows: list[dict[str, Any]], size: int = SETUPS_SIZE) -> list[dict[str, Any]]:
+    """Top setups by rank, with the bullish places filled calmest first (``bull_order``). Bearish setups, and how
+    many places each side gets, stay as the rank puts them."""
+    cands = [r for r in rows if r["rank"] > 0 and r["plan"]]
+    bull_order(cands)
+    top = sorted(cands, key=lambda r: -r["rank"])[:size]
+    bulls = sorted((r for r in cands if r["bias"] == "LONG"), key=lambda r: -r.get("setup_order", 0))
+    it = iter(bulls)
+    return [next(it) if r["bias"] == "LONG" else r for r in top]
 
 
 # --- charts ---------------------------------------------------------------------------------------------------

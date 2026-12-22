@@ -168,8 +168,8 @@ def test_desk_board_and_setups(monkeypatch):
     assert out["universe"] == "nifty200" and out["source"] == "kite"
     assert [r["symbol"] for r in out["bullish"]] == ["AAA", "BBB"]
     assert out["market"]["counts"]["choppy"] == 1
-    assert out["setups"][0]["symbol"] == "AAA"
-    assert out["setups"][0]["rank"] >= out["setups"][-1]["rank"]
+    assert {r["symbol"] for r in out["setups"]} <= {"AAA", "BBB"} and out["setups"]
+    assert all(r.get("setup_order") is not None for r in out["setups"] if r["bias"] == "LONG")
     assert "Volatility is high" in out["market"]["vix_note"]
     ccc = next(r for r in out["rows"] if r["symbol"] == "CCC")
     assert ccc["flags"]["ban"] is True
@@ -217,3 +217,18 @@ def test_routes(monkeypatch):
     assert c.get("/api/desk/orderblock/chart/reliance?interval=5m").json()["data"] == {"symbol": "RELIANCE", "interval": "5m"}
     assert c.get("/api/desk/orderblock/chart/RELIANCE?interval=1h").status_code == 422
     assert c.get("/api/desk/orderblock/chart/bad%20sym").status_code == 400
+
+
+def test_setups_list_puts_bullish_places_calmest_first():
+    def row(sym, bias, rank, atr, relv, score, hi, age):
+        return {"symbol": sym, "bias": bias, "rank": rank, "plan": {"entry": 1}, "atr_pct": atr, "rel_volume": relv,
+                "score": score if bias == "LONG" else -score, "from_52w_high_pct": hi, "block": {"age": age}}
+    rows = [row("HOT", "LONG", 3.0, 4.0, 3.0, 3.0, -20.0, 1),     # big, loud, volatile move: listed last
+            row("CALM", "LONG", 1.0, 1.0, 0.8, 1.0, -2.0, 6),     # calm, near its high, older block: listed first
+            row("MID", "LONG", 2.0, 2.0, 1.5, 2.0, -10.0, 3),
+            row("BEAR", "SHORT", 2.5, 3.0, 2.0, 2.5, -30.0, 2),
+            row("NOPLAN", "LONG", 5.0, 1.0, 1.0, 5.0, 0.0, 9)]
+    rows[-1]["plan"] = None
+    out = D.setups_list(rows)
+    assert [r["symbol"] for r in out] == ["CALM", "BEAR", "MID", "HOT"]  # bearish keeps its place by rank
+    assert out[0]["setup_order"] > out[2]["setup_order"] > out[3]["setup_order"] and "setup_order" not in out[1]

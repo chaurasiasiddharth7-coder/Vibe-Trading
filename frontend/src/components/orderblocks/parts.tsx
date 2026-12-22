@@ -145,7 +145,7 @@ export function Setups({ data, onOpen }: { data: ObDesk; onOpen: (s: string) => 
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">
-        Rank = score × (0.55 + 0.45 × closeness), where closeness is 1 at the block's edge and 0 at 3 ATR away. The checklist shows why, item by item. It isn't a probability.
+        Rank = score × (0.55 + 0.45 × closeness), where closeness is 1 at the block's edge and 0 at 3 ATR away. Bullish places go calmest first: lower volatility, normal volume, a smaller move today, nearer the 52-week high and an older block. In a 2013 to 2026 test the biggest up-moves did worse the next week. The checklist shows why, item by item. It isn't a probability.
       </p>
       <ol className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {data.setups.map((r, i) => {
@@ -158,7 +158,7 @@ export function Setups({ data, onOpen }: { data: ObDesk; onOpen: (s: string) => 
                 <span className={cn("text-xs rounded border px-1.5 py-0.5", r.bias === "LONG" ? "text-emerald-700 dark:text-emerald-400 border-emerald-700/40" : "text-rose-700 dark:text-rose-400 border-rose-700/40")}>
                   {r.bias === "LONG" ? "Bullish" : "Bearish"}
                 </span>
-                <span className="ml-auto text-xs font-mono">rank {r.rank.toFixed(2)} · {c.passed}/{c.known} checks</span>
+                <span className="ml-auto text-xs font-mono">{r.setup_order != null ? `calm ${r.setup_order.toFixed(0)}` : `rank ${r.rank.toFixed(2)}`} · {c.passed}/{c.known} checks</span>
               </div>
               <p className="text-xs text-muted-foreground">
                 {rupees(r.last, 2)} ({pct(r.change_pct)}) · score {r.score.toFixed(2)} · block {rupees(r.block?.bottom, 2)}–{rupees(r.block?.top, 2)} from {r.block?.candle}, {r.block?.distance_atr} ATR away

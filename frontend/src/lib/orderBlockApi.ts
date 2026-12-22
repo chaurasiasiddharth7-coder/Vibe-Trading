@@ -11,6 +11,8 @@ export interface ObBlock {
   candle: string;
   formed: string;
   impulse_atr: number;
+  /** Sessions since the block formed. */
+  age?: number;
   distance_atr: number | null;
   inside: boolean;
   sweep: boolean;
@@ -71,6 +73,8 @@ export interface ObRow {
   checks: Record<string, boolean | null>;
   conviction: number | null;
   rank: number;
+  /** Bullish setups only: 0-100 calmest-first order (higher is listed first). */
+  setup_order?: number;
   proximity: number | null;
   event: { kind: string; date: string; level?: number } | null;
 }
