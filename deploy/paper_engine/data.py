@@ -29,9 +29,13 @@ def _yahoo(symbols, period="5y"):
             intr = intr[(intr.index.hour * 60 + intr.index.minute >= 555) & (intr.index.hour * 60 + intr.index.minute < 930)]
             g = intr.groupby(intr.index.normalize()).agg(open=("open", "first"), high=("high", "max"), low=("low", "min"),
                                                         close=("close", "last"), volume=("volume", "sum"))
-            extra = g[g.index > df.index.max()]
+            extra = g[~g.index.isin(df.index)]  # also fills days missing in the middle of Yahoo's daily series
             if len(extra):
-                df = pd.concat([df, extra[df.columns]])
+                df = pd.concat([df, extra[df.columns]]).sort_index()
+        # Before 15:45 IST today's bar is still forming: drop it so a run during market hours can't lock in a half day
+        now = pd.Timestamp.now(tz="Asia/Kolkata").tz_localize(None)
+        if now.hour * 60 + now.minute < 945:
+            df = df[df.index < now.normalize()]
         return s, df
     with ThreadPoolExecutor(6) as ex:
         out = {s: df for s, df in ex.map(one, symbols) if df is not None}
